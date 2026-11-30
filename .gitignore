@@ -59,7 +59,8 @@ freeline_project_description.json
 #IMEService/
 
 #raw
-raw/
+# raw/ removed 2026-11-30: res/raw files (web UI assets for the built-in
+# HTTP server) must be tracked, otherwise a fresh clone cannot build.
 
 #bat
 *.bat

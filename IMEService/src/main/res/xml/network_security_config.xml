@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app runs its own HTTP server (NanoHTTPD, port 9978) and talks to
+     the TV box / download sources over plain HTTP, so cleartext traffic
+     must stay allowed. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

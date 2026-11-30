@@ -1,32 +1,39 @@
 apply plugin: 'com.android.application'
 
 android {
-    compileSdkVersion 26
-    buildToolsVersion '27.0.3'
+    namespace 'com.android.tvremoteime'
+    compileSdk 34
 
     defaultConfig {
         applicationId 'com.android.tvremoteime'
-        minSdkVersion 14
-        targetSdkVersion 15
+        minSdk 21
+        targetSdk 34
         versionCode 11
         versionName "1.4.1"
     }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
     buildTypes {
-        debug{
+        debug {
             minifyEnabled false
         }
-        release{
+        release {
             minifyEnabled true
-            shrinkResources true
+            // shrinkResources removed resources the app loads at runtime
+            // (layouts, res/raw web assets served by the built-in HTTP
+            // server) that its static analysis cannot see, so it stays off.
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), '../proguard-project.txt'
         }
     }
 }
 
 dependencies {
-    compile fileTree(include: ['*.jar'], dir: 'libs')
-    compile project(path: ':ijkplayer')
-    compile project(path: ':AdbLib')
-    compile project(path: ':DroidDLNA')
-
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation 'androidx.annotation:annotation:1.7.0'
+    implementation project(path: ':ijkplayer')
+    implementation project(path: ':AdbLib')
+    implementation project(path: ':DroidDLNA')
 }

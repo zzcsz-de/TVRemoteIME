@@ -1,7 +1,13 @@
-<manifest
-    package="com.afap.ijkplayer" >
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <application >
+    <application>
+        <!-- Background playback holder. Was never declared in any manifest
+             before (starting it would crash); declared here so the merged
+             manifest includes it. -->
+        <service
+            android:name="player.services.MediaPlayerService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
     </application>
 
 </manifest>

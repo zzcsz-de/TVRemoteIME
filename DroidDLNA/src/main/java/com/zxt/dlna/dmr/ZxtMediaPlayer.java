@@ -28,6 +28,7 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
+import android.os.Build;
 import android.util.Log;
 
 /**
@@ -153,7 +154,15 @@ public class ZxtMediaPlayer {
         intent.putExtra("type", type);
         intent.putExtra("name", name);
         intent.putExtra("playURI", uri.toString());
-        mContext.startService(intent);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                mContext.startForegroundService(intent);
+            } else {
+                mContext.startService(intent);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "start RenderPlayerService failed", e);
+        }
     }
 
 //    @Override

@@ -1,9 +1,13 @@
 package com.android.tvremoteime;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
 import android.provider.Settings;
@@ -35,18 +39,56 @@ public class MainActivity extends Activity implements View.OnClickListener {
         dlnaNameText.setText(DLNAUtils.getDLNANameSuffix(this.getApplicationContext()));
 
         refreshQRCode();
+        requestRuntimePermissions();
+    }
+
+    private static final int REQUEST_POST_NOTIFICATIONS = 1001;
+    private static final String PREF_ALL_FILES_ASKED = "all_files_access_asked";
+
+    /** Android 13+ needs POST_NOTIFICATIONS at runtime for the foreground
+     *  service notification; Android 11+ file manager / downloads need
+     *  all-files access (MANAGE_EXTERNAL_STORAGE), granted only from the
+     *  system Settings page. */
+    private void requestRuntimePermissions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                        REQUEST_POST_NOTIFICATIONS);
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!android.os.Environment.isExternalStorageManager()) {
+                SharedPreferences prefs =
+                        PreferenceManager.getDefaultSharedPreferences(this);
+                if (!prefs.getBoolean(PREF_ALL_FILES_ASKED, false)) {
+                    prefs.edit().putBoolean(PREF_ALL_FILES_ASKED, true).apply();
+                    Environment.toast(getApplicationContext(),
+                            "文件管理与下载需要“所有文件访问权限”，请在设置中开启");
+                    try {
+                        Intent intent = new Intent(
+                                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                        intent.setData(Uri.parse("package:" + getPackageName()));
+                        startActivity(intent);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }
     }
 
     @Override
     public void onClick(View v) {
-        switch (v.getId()){
-            case R.id.btnUseIME:
+        // R fields are non-final in AGP 8, so switch on R.id does not compile;
+        // use if-else instead.
+        int id = v.getId();
+        if (id == R.id.btnUseIME) {
                 openInputMethodSettings();
                 if(Environment.isEnableIME(this)){
                     Environment.toast(getApplicationContext(), "太棒了，您已经激活启用了" + getString(R.string.keyboard_name) +"输入法！");
                 }
-                break;
-            case R.id.btnSetIME:
+            } else if (id == R.id.btnSetIME) {
                 if(!Environment.isEnableIME(this)) {
                     Environment.toast(getApplicationContext(), "抱歉，请您先激活启用" + getString(R.string.keyboard_name) +"输入法！");
                     openInputMethodSettings();
@@ -60,18 +102,26 @@ public class MainActivity extends Activity implements View.OnClickListener {
                 if(Environment.isDefaultIME(this)){
                     Environment.toast(getApplicationContext(), "太棒了，" + getString(R.string.keyboard_name) +"已是系统默认输入法！");
                 }
-                break;
-            case R.id.btnStartService:
-                startService(new Intent(IMEService.ACTION));
+            } else if (id == R.id.btnStartService) {
+                // Implicit service intents are banned since API 21 and
+                // background starts are banned since API 26: use an
+                // explicit intent with startForegroundService.
+                Intent serviceIntent = new Intent(this, IMEService.class);
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startForegroundService(serviceIntent);
+                    } else {
+                        startService(serviceIntent);
+                    }
+                } catch (Exception ignored) {
+                }
                 if(!Environment.isDefaultIME(this)) {
                     if (AdbHelper.getInstance() == null) AdbHelper.createInstance();
                 }
                 Environment.toast(getApplicationContext(), "服务已手动启动，稍后可尝试访问控制端页面");
-                break;
-            case R.id.btnSetDLNA:
+            } else if (id == R.id.btnSetDLNA) {
                 DLNAUtils.setDLNANameSuffix(this.getApplicationContext(), dlnaNameText.getText().toString());
-                break;
-        }
+            }
         refreshQRCode();
     }
     private void openInputMethodSettings(){

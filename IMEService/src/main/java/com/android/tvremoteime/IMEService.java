@@ -1,10 +1,15 @@
 package com.android.tvremoteime;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.pm.ServiceInfo;
 import android.inputmethodservice.InputMethodService;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.SystemClock;
@@ -108,8 +113,47 @@ public class IMEService extends InputMethodService implements View.OnClickListen
 			Environment.debug(TAG, "onStartCommand.");
 		}
 
+		// Android 12+ (targetSdk 34): a service started from the background
+		// must run as a foreground service, or the start is rejected.
+		startForegroundCompat();
+
 		onStart(intent, startId);
 		return START_STICKY;
+	}
+
+	private static final int FG_NOTIFICATION_ID = 1;
+	private static final String FG_CHANNEL_ID = "tvremoteime_fg";
+
+	/** Promote this service to a foreground service (dataSync: HTTP server
+	 *  + remote control). */
+	private void startForegroundCompat() {
+		NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+		if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			NotificationChannel ch = new NotificationChannel(
+					FG_CHANNEL_ID, "小盒精灵服务", NotificationManager.IMPORTANCE_LOW);
+			nm.createNotificationChannel(ch);
+		}
+		Notification.Builder builder;
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			builder = new Notification.Builder(this, FG_CHANNEL_ID);
+		} else {
+			builder = new Notification.Builder(this);
+		}
+		Notification notification = builder
+				.setContentTitle(getString(R.string.app_name))
+				.setContentText("远程输入与遥控服务运行中")
+				.setSmallIcon(R.drawable.ic_launcher)
+				.build();
+		try {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+				startForeground(FG_NOTIFICATION_ID, notification,
+						ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+			} else {
+				startForeground(FG_NOTIFICATION_ID, notification);
+			}
+		} catch (Exception e) {
+			Log.w(TAG, "startForeground failed", e);
+		}
 	}
 
 	@Override
@@ -400,17 +444,17 @@ public class IMEService extends InputMethodService implements View.OnClickListen
 		//this.onFinishCandidatesView(true);
 	}
 	private void clickButtonByKey(final View v){
-		switch (v.getId()) {
-			case R.id.btnCaps:
-				v.setBackgroundResource(capsOn ? R.drawable.key_pressed_on : R.drawable.key_pressed_off);
-				break;
-			case R.id.btnClose:
-				this.hideWindowByKey = true;
-				this.finishInput();
-				return;
-			default:
-				v.setBackgroundResource(R.drawable.key_pressed);
-				break;
+		// R fields are non-final in AGP 8, so switch on R.id does not compile;
+		// use if-else instead.
+		int id = v.getId();
+		if (id == R.id.btnCaps) {
+			v.setBackgroundResource(capsOn ? R.drawable.key_pressed_on : R.drawable.key_pressed_off);
+		} else if (id == R.id.btnClose) {
+			this.hideWindowByKey = true;
+			this.finishInput();
+			return;
+		} else {
+			v.setBackgroundResource(R.drawable.key_pressed);
 		}
 		clickButton(v, false);
 		handler.postDelayed(new Runnable() {
@@ -433,22 +477,17 @@ public class IMEService extends InputMethodService implements View.OnClickListen
 				commitText(((Button) v).getText().toString());
 			}
 		}else if(v instanceof ImageButton){
-			switch (v.getId()){
-				case R.id.btnEnter:
-					sendKeyCode(KeyEvent.KEYCODE_ENTER);
-					break;
-				case R.id.btnSpace:
-					sendKeyCode(KeyEvent.KEYCODE_SPACE);
-					break;
-				case R.id.btnDelete:
-					sendKeyCode(KeyEvent.KEYCODE_DEL);
-					break;
-				case R.id.btnCaps:
-					toggleCapsState(resetCapsButtonState);
-					break;
-				case R.id.btnHelp:
-					showHelpDialog();
-					break;
+			int id = v.getId();
+			if (id == R.id.btnEnter) {
+				sendKeyCode(KeyEvent.KEYCODE_ENTER);
+			} else if (id == R.id.btnSpace) {
+				sendKeyCode(KeyEvent.KEYCODE_SPACE);
+			} else if (id == R.id.btnDelete) {
+				sendKeyCode(KeyEvent.KEYCODE_DEL);
+			} else if (id == R.id.btnCaps) {
+				toggleCapsState(resetCapsButtonState);
+			} else if (id == R.id.btnHelp) {
+				showHelpDialog();
 			}
 		}
 	}
